@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MJ你快回来吧</title>
+<link rel="icon" href="icon.ico" type="image/x-icon">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    height: 100vh;
+    height: 100dvh; /* 移动端地址栏自适应，避免键盘弹起跳动 */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #a9bdf5 url('wall.jpg') no-repeat center / cover;
+  }
+
+  /* ===== 顶栏：左对齐 ===== */
+  .chat-header {
+    background: #fff;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .avatar-top {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .avatar-top img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .chat-header .title {
+    font-size: 17px;
+    font-weight: 600;
+    color: #222;
+  }
+
+  /* ===== 消息区 ===== */
+  .chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 12px 20px;
+    overscroll-behavior: contain; /* 防滚动穿透 */
+    scrollbar-width: none;
+  }
+  .chat-body::-webkit-scrollbar { display: none; }
+
+  .msg-time {
+    width: fit-content;
+    margin: 40px auto 16px;
+    background: rgba(255,255,255,.55);
+    backdrop-filter: blur(6px);
+    color: #6b6b85;
+    font-size: 13px;
+    padding: 5px 14px;
+    border-radius: 16px;
+  }
+  .msg-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+  }
+  .bubble {
+    max-width: 75%;
+    padding: 8px 12px;
+    border-radius: 18px;
+    border-bottom-right-radius: 6px;
+    font-size: 16px;
+    line-height: 1.4;
+    word-break: break-word;
+    box-shadow: 0 1px 2px rgba(60,60,120,.15);
+  }
+  .bubble.self {
+    background: linear-gradient(180deg, #62b0f6, #4d9ef0);
+    color: #fff;
+  }
+  .meta {
+    float: right;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    color: rgba(255,255,255,.85);
+    margin: 8px 0 -2px 10px;
+    user-select: none;
+  }
+  .meta svg { width: 16px; height: 12px; }
+
+  /* ===== 底部：输入框 + 纸飞机发送键 ===== */
+  .chat-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+  .chat-footer input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border: none;
+    border-radius: 21px;
+    background: rgba(255,255,255,.85);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 1px 4px rgba(60,60,120,.12);
+    padding: 0 16px;
+    font-size: 16px;
+    outline: none;
+    color: #222;
+    caret-color: #4d9ef0;
+  }
+  .chat-footer input::placeholder { color: #999; }
+
+  .send-btn {
+    width: 42px; height: 42px;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #62b0f6, #4d9ef0);
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 4px rgba(60,60,120,.18);
+    transition: transform .12s ease, opacity .12s ease;
+  }
+  .send-btn svg {
+    width: 20px; height: 20px;
+    fill: currentColor;
+    margin-left: 2px; /* 视觉居中微调 */
+  }
+  .send-btn:active { transform: scale(.88); }
+  .send-btn:disabled { opacity: .45; cursor: default; transform: none; }
+
+  /* ===== 彩蛋层 ===== */
+  #egg-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #egg-overlay.active { display: flex; }
+  #egg-video {
+    max-width: 90vw; max-height: 80vh;
+    object-fit: contain;
+    margin-top: 5vh;
+    filter: drop-shadow(0 4px 20px rgba(0,0,0,.3));
+  }
+</style>
+</head>
+<body>
+
+  <header class="chat-header">
+    <div class="avatar-top">
+      <img src="icon.ico" alt="" onerror="this.parentNode.textContent='M';thisparentNode.style.display='flex';">
+    </div>
+    <span class="title">MJ你快回来吧</span>
+  </header>
+
+  <main class="chat-body" id="chatBody">
+    <div class="msg-time">8月27日</div>
+  </main>
+
+  <footer class="chat-footer">
+    <input type="text" id="msgInput" placeholder="输入消息" autocomplete="off" enterkeyhint="send">
+    <button class="send-btn" id="sendBtn" aria-label="发送">
+      <!-- 纸飞机图标 -->
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </footer>
+
+  <div id="egg-overlay">
+    <video id="egg-video" playsinline preload="auto"></video>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = document.getElementById.bind(document);
+  const input = $('msgInput'), sendBtn = $('sendBtn'),
+        chatBody = $('chatBody'), overlay = $('egg-overlay'),
+        video = $('egg-video');
+
+  const CHECKS = '<svg viewBox="0 0 18 12" fill="none"><path d="M1 7l3 3L11 2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 7l3 3L17 2" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const EFFECTS = ['effect1.webm', 'effect2.webm'];
+
+  let isPlaying = false;
+  let rafPending = false;
+
+  // 用 requestAnimationFrame 合并连续滚动调用，避免布局抖动
+  function scrollBottom() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      chatBody.scrollTop = chatBody.scrollHeight;
+      rafPending = false;
+    });
+  }
+
+  const pad = n => String(n).padStart(2, '0');
+  const nowTime = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+  // 用 DocumentFragment + 模板一次性插入，减少 reflow
+  function addSelfMsg(text) {
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+    // textContent 防注入，气泡结构单独拼
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble self';
+    bubble.textContent = text;
+    bubble.insertAdjacentHTML('beforeend',
+      '<span class="meta">' + nowTime() + CHECKS + '</span>');
+    row.appendChild(bubble);
+    chatBody.appendChild(row);
+    scrollBottom();
+  }
+
+  function triggerEgg() {
+    if (isPlaying) return;
+    isPlaying = true;
+    video.src = EFFECTS[Math.random() * EFFECTS.length | 0];
+    video.currentTime = 0;
+    overlay.classList.add('active');
+    video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+  }
+
+  function hideEgg() {
+    overlay.classList.remove('active');
+    pauseAndClear();
+    isPlaying = false;
+  }
+
+  function pauseAndClear() {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  video.addEventListener('ended', hideEgg);
+  video.addEventListener('error', hideEgg);
+
+  function sendMessage() {
+    const text = input.value.trim();
+    if (!text) return;
+    addSelfMsg(text);
+    input.value = '';
+    if (/^mj$/i.test(text)) setTimeout(triggerEgg, 150);
+  }
+
+  // 统一处理回车 / 发送按钮 / 移动端键盘 send 键（enterkeyhint）
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+  });
+  sendBtn.addEventListener('click', sendMessage);
+
+  // 发送按钮状态联动：有内容才亮起，节省无谓点击
+  input.addEventListener('input', () => { sendBtn.disabled = !input.value.trim(); });
+
+  // 键盘弹起时滚到底部（配合 100dvh 已大幅缓解，这里兜底）
+  input.addEventListener('focus', () => setTimeout(scrollBottom, 250));
+
+  scrollBottom();
+})();
+</script>
+</body>
+</html>
